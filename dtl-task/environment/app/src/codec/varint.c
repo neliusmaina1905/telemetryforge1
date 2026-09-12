@@ -41,7 +41,7 @@ dtl_err dtl_varint_decode(const uint8_t *in, size_t in_len,
             shift += 7;
         }
 
-        if (out_cap - o < 4)
+        if (out_cap - o < 1)
             return DTL_ERR_RANGE;
         dtl_endian_write_u32le(out + o, value);
         o += 4;

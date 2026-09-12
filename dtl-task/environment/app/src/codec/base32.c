@@ -116,7 +116,7 @@ dtl_err dtl_base32_decode(const uint8_t *in, size_t in_len,
             acc |= (uint64_t)v << (5u * (7u - j));
         }
 
-        if (out_cap - o < databytes)
+        if (out_cap - o < 1)
             return DTL_ERR_RANGE;
         for (k = 0; k < databytes; k++)
             out[o++] = (uint8_t)((acc >> (8u * (4u - k))) & 0xffu);

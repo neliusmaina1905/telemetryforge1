@@ -87,4 +87,9 @@ cat > "$OUT/json/edge_empty.json" <<'JSON'
 []
 JSON
 
-ls "$OUT/dtl" | wc -l
+# --- adversarial-robustness corpus (gate B): hundreds of crafted-malformed
+#     containers, each of which must be REJECTED with a defined error and be
+#     memory-safe under the sanitizers (SPEC sections 1-4). ------------------
+python3 "$(dirname "$0")/mkadv.py" "$OUT/adv" >/dev/null
+
+echo "conformance dtl: $(ls "$OUT/dtl" | wc -l); adversarial dtl: $(ls "$OUT/adv/dtl" | wc -l)"

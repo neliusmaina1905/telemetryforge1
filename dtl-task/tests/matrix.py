@@ -147,6 +147,21 @@ def run_matrix(dtl, corpus_root, work):
         for jf in sorted(os.listdir(json_dir)):
             of = os.path.join(r.work, jf + ".dtl")
             r.write(cases, f"json:{jf}|import_json", ["import-json", os.path.join(json_dir, jf), of], of)
+
+    # adversarial corpus: each crafted-malformed input must produce its exact
+    # defined error (this is the conformance half; the safety half -- no
+    # sanitizer error -- is enforced separately by the grader).
+    adv_dir = os.path.join(corpus_root, "adv", "dtl")
+    if os.path.isdir(adv_dir):
+        for fn in sorted(f for f in os.listdir(adv_dir) if f.endswith(".dtl")):
+            p = os.path.join(adv_dir, fn)
+            for cmd in ("decode", "dump", "stats", "index", "validate",
+                        "timeline", "verify"):
+                r.read(cases, f"adv:{fn}|{cmd}", [cmd, p])
+            r.read(cases, f"adv:{fn}|export_csv", ["export", p, "csv"])
+            r.read(cases, f"adv:{fn}|query", ["query", "seq > 0", p])
+            of = os.path.join(r.work, "adv.rp")
+            r.write(cases, f"adv:{fn}|repack4", ["repack", p, of, "4"], of)
     return cases
 
 

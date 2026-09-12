@@ -136,6 +136,36 @@ def run(dtl, args):
     return p.returncode, p.stdout
 
 
+def check_adversarial(dtl, corpus):
+    """Corroborate SPEC's adversarial contract independently of the golden: the
+    one valid control is accepted; every deliberately-malformed structural input
+    is rejected with a clean defined error; nothing crashes the (plain) binary."""
+    import json
+    adv = os.path.join(corpus, "adv")
+    man = os.path.join(adv, "adv_manifest.json")
+    if not os.path.exists(man):
+        return
+    manifest = json.load(open(man))
+    checked = 0
+    for fn, defect in sorted(manifest.items()):
+        p = os.path.join(adv, "dtl", fn)
+        rc, _ = run(dtl, ["decode", p])
+        if rc >= 128:  # signal / crash
+            print(f"DISAGREE adversarial {fn}: binary crashed (rc={rc})")
+            sys.exit(1)
+        if defect == "none":
+            if rc != 0:
+                print(f"DISAGREE adversarial {fn}: valid control was rejected (rc={rc})")
+                sys.exit(1)
+        elif defect not in ("random mutation", "garbage"):
+            if rc == 0:
+                print(f"DISAGREE adversarial {fn}: malformed input wrongly accepted ({defect})")
+                sys.exit(1)
+        checked += 1
+    print(f"independent_ref: {checked} adversarial inputs -- control accepted, "
+          f"structural defects rejected, none crashed")
+
+
 def main():
     dtl, corpus = sys.argv[1], sys.argv[2]
     dtl_dir = os.path.join(corpus, "dtl")
@@ -166,6 +196,7 @@ def main():
     assert base32_decode(b"ORSXG5A=") == b"test"  # RFC 4648 test vector-ish
     assert varint_decode(b"\xac\x02") == struct.pack("<I", 300)
     print("independent_ref: base32/varint decoders self-consistent")
+    check_adversarial(dtl, corpus)
 
 
 if __name__ == "__main__":

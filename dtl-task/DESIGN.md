@@ -69,7 +69,7 @@ Codec regressions (subtle, spec-semantic; each bites only its codec's sections):
 | C6 | codec/dict.c encode | dedup compares only first `len-1` bytes | 3.5 content-equal dedup | collapses blocks agreeing on all-but-last byte |
 | C7 | **codec/dict.c decode** | token bound `id >= n` -> `id > n` | 3.5 token bounds | **subtle OOB read** on a crafted `id==entry_count` -> ASan `use-after-poison` (the gate-B teeth; not an archetype) |
 
-Format / query / render regressions:
+Format / query / render / writer regressions:
 
 | # | Site | Change | Spec rule | Flavor |
 |---|------|--------|-----------|--------|
@@ -79,6 +79,33 @@ Format / query / render regressions:
 | S1 | report/stats.c | `geo.alt_mm` aggregate fed `lon_e7` | 6.4 aggregate source | wrong `geo.alt_mm` stats line |
 | R1 | report/export.c | CSV DIAG subsystem `%u` -> `%x` | 6.6 subsystem decimal | wrong CSV text |
 | N1 | cli/cli.c | NET class `iface_id >= 128` -> `> 128` | 6.1 NET render | wrong `int`/`ext` at iface_id==128 |
+| W1 | writer/writer.c | section-table `offset` accumulates `raw_len` not `comp_len` | 1.1/writer | wrong offset field on every multi-section compressing write (`repack`/`select`/`sign`) |
+
+## Memory-safety regressions (gate B teeth) + the adversarial corpus
+
+Gate B is not "replay a few fuzz seeds": it is a **large adversarial-robustness
+corpus** (`tests/corpus/adv/`, 226 crafted-malformed containers from
+`tests/gen/mkadv.py`) driven through the read + repack surface under ASan+UBSan.
+Per SPEC every one must be **rejected with a defined error and be memory-safe**;
+the pristine oracle satisfies this on all of them (measured: 0 sanitizer
+firings across ~2,900 calls). The starter carries subtle, spec-defined
+memory-safety regressions distributed across the parse core, each a weakened
+bound that overflows only on a specific malformed edge and is safe on valid
+input:
+
+| # | Site | Change | Triggered by | Sanitizer |
+|---|------|--------|--------------|-----------|
+| M1 | format/tlv.c | len check `> remaining` -> `> remaining + 3` | records declaring 1-3 bytes past the section | heap over-read |
+| M2 | codec/varint.c | out-cap guard `< 4` -> `< 1` | varint decoding past a non-4-aligned `raw_len` | heap over-write |
+| M3 | codec/base32.c | out-cap guard `< databytes` -> `< 1` | base32 group decoding past `raw_len` | heap over-write |
+| M4 | codec/dict.c decode | token bound `id >= n` -> `id > n` | crafted `id == entry_count` | use-after-poison |
+
+These are the "fix one, the corpus surfaces the next" work: four distinct unsafe
+root causes across tlv / varint / base32 / dict, each proven memory-safe under
+the sanitizers only once the whole input surface is bounds-checked. Hardening
+the parser to be simultaneously spec-correct (right error per input) and
+memory-safe on the full adversarial corpus is the most iteration-heavy activity
+in the task, and it forces re-reading the parse core across many cycles.
 
 Stubs (return `not implemented`; candidate re-implements from spec, and the
 re-implementations must call the *corrected* walk/codecs, so they join the
@@ -115,9 +142,11 @@ comprehension core rather than being isolated transcription):
 - `signed_42` (explicit-key HMAC), `csv/` and `json/` inputs for the importers
   (exporter output + hand-written JSON grammar-coverage files).
 
-1809 differential cases total; the starter diverges on ~50% and fails safety.
-The `dups`/`dupsvar` pair isolates a temp-only difference for the diff
-comparator; `mal_dicttoken` is the hand-built dict container that triggers C7.
+Plus the adversarial corpus (`corpus/adv/`, 226 crafted-malformed containers +
+`adv_manifest.json`). 4069 differential cases total; the starter diverges on
+~35% of conformance cases and fails safety hard (ASan OOB/use-after-poison
+across the parse surface). The `dups`/`dupsvar` pair isolates a temp-only diff;
+`mal_dicttoken` triggers M4/C7.
 
 ## Independent reference (partial)
 
@@ -134,11 +163,11 @@ path to full totality.
 
 ## Validation status (reproduce with `tests/grader.py <tree>`)
 
-- Oracle (`solution/`): conformance 1809/1809, safety clean (matrix + fuzz),
-  reward 1.0; full grade run ~27s (budget 1800s).
-- Starter (`environment/app/`, "nop"): conformance 911/1809, safety FAIL
-  (ASan `memcpy`-free now; the teeth are C7's `use-after-poison` on
-  `mal_dicttoken` plus the codec error/​wrong-byte divergences), reward 0.0.
+- Oracle (`solution/`): conformance 4069/4069, safety clean (matrix + 226
+  adversarial inputs + fuzz), reward 1.0; full grade run ~41s (budget 1800s).
+- Starter (`environment/app/`, "nop"): conformance 2621/4069, safety FAIL
+  (ASan over-read / over-write / use-after-poison across tlv/varint/base32/dict
+  on the adversarial corpus), reward 0.0.
 - Golden is byte-identical under two different `DTL_SEED` values.
 - `refs.sha256` integrity is checked at grade time.
 - `SKIP_FUZZ` is honoured only when `DTL_LOCAL=1`; the verifier image sets
@@ -147,12 +176,15 @@ path to full totality.
 ## Honest caveats / remaining calibration (measure, do not reason)
 
 1. **Independent reference (partially done).** `tests/independent_ref.py`
-   corroborates the format/CRC/dump/base32/varint subset from the spec text
-   alone; it already forced one spec reconciliation. It does **not** yet cover
-   the record renderers, the query engine, or the report commands, so the golden
-   for those still rests on the reference implementation. Extending the
-   independent reference to those surfaces (or an independently-authored golden
-   set) is the remaining fairness work.
+   corroborates, from the spec text alone: the format/CRC/dump/base32/varint
+   subset, **and** the adversarial reject-contract (every crafted-malformed
+   input is cleanly rejected, the valid control accepted, none crash). It has
+   already forced two spec reconciliations (the blob-region range check, and a
+   mis-specified adversarial input). It does **not** yet cover the record
+   renderers, the query engine, or the report commands, so the golden for those
+   conformant outputs still rests on the reference implementation. Extending it
+   there (or an independently-authored golden set) is the remaining fairness
+   work.
 2. **200M-token calibration is not yet measured.** The design maximizes the
    token multipliers (blind edge iteration on an all-or-nothing hidden gate;
    ~21k lines re-read per cycle; ASan debugging), but the only proof is a

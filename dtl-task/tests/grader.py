@@ -195,6 +195,24 @@ def safety_matrix(dtl_asan, corpus, work):
     json_dir = os.path.join(corpus, "json")
     for jf in sorted(os.listdir(json_dir)) if os.path.isdir(json_dir) else []:
         check(["import-json", os.path.join(json_dir, jf), os.path.join(work, "a.ij")])
+    # adversarial-robustness corpus: every crafted-malformed input, across the
+    # read + repack surface, must be sanitizer-clean (no crash, no UB, no OOB).
+    adv_dir = os.path.join(corpus, "adv", "dtl")
+    adv_n = 0
+    for fn in sorted(os.listdir(adv_dir)) if os.path.isdir(adv_dir) else []:
+        if not fn.endswith(".dtl"):
+            continue
+        adv_n += 1
+        p = os.path.join(adv_dir, fn)
+        for args in (["decode", p], ["dump", p], ["stats", p], ["index", p],
+                     ["validate", p], ["timeline", p], ["verify", p],
+                     ["export", p, "csv"], ["export", p, "json"],
+                     ["query", "seq > 0", p],
+                     ["repack", p, os.path.join(work, "a.arp4"), "4"],
+                     ["repack", p, os.path.join(work, "a.arp2"), "2"],
+                     ["repack", p, os.path.join(work, "a.arp6"), "6"]):
+            check(args)
+    _state["safety"]["adversarial_inputs"] = adv_n
     _state["safety"]["matrix_clean"] = (len(errs) == 0)
     _state["safety"]["errors"].extend(errs[:40])
     return len(errs) == 0

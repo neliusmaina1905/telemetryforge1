@@ -417,7 +417,7 @@ dtl_err dtl_writer_finish(dtl_writer *w, uint8_t **out, size_t *out_len)
         dtl_endian_write_u32le(buf + tpos, s->raw_len);  tpos += 4;
         dtl_endian_write_u32le(buf + tpos, s->comp_len); tpos += 4;
         dtl_endian_write_u32le(buf + tpos, (uint32_t)acc); tpos += 4;
-        acc += s->comp_len;
+        acc += s->raw_len;
     }
 
     bpos = header_size + table_size;

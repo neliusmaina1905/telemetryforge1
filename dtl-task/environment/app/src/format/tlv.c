@@ -17,7 +17,7 @@ dtl_err dtl_tlv_next(dtl_buf *stream, dtl_tlv *out)
      * pos + len, which could wrap. If the declared payload does not fit, the
      * record is truncated and no payload byte is touched.
      */
-    if ((size_t)len > dtl_buf_remaining(stream))
+    if ((size_t)len > dtl_buf_remaining(stream) + 3u)
         return DTL_ERR_TRUNCATED;
 
     out->tag = tag;
