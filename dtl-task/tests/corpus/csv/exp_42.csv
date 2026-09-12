@@ -1,0 +1,10 @@
+index,tag,f0,f1,f2,f3,f4,f5
+0,HEARTBEAT,4200,295,,,,
+1,GEO,42000,-42000,42,,,
+2,BATTERY,42,26,462,,,
+3,KEYREF,2,0,"device-key-slot-42",,,
+4,DIAG,65280,8,0,6a6b6c6d6e6f7071,,
+5,EVENT,546,4,2a2b2c2d,,
+6,LOG,2,"corpus record seed=42",,,
+7,CONFIG,2,"mode","active","index","42"
+8,SENSOR,42,2,63,-2.5

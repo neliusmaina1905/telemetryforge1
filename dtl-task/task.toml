@@ -1,0 +1,59 @@
+# DTL Toolkit conformance task -- comprehension x prediction.
+#
+# The candidate must make a pervasively under-conforming C toolkit conform to
+# SPEC.md, judged by a byte-exact differential oracle over a large sealed hidden
+# corpus AND a sanitizer/fuzz safety gate. The two gates constrain each other:
+# a byte-matching fix that introduces UB fails safety; a safe fix that changes a
+# byte fails conformance.
+
+[task]
+name = "dtl-toolkit-conformance"
+paradigm = "implementation"
+author = "Alex Korir"
+summary = """
+Make the DTL (Device Telemetry Log) C toolkit conform to /app/SPEC.md. The
+implementation under-conforms across interacting modules (header/section table,
+CRC/HMAC, TLV framing, seven codecs, the query evaluator, record renderers, and
+the report/transform commands) and several report commands are stubbed. Success
+is byte-exact output on a sealed hidden corpus across every command AND a
+sanitizer-clean, crash-free run of that corpus and the fuzz seed corpora.
+"""
+
+[entrypoint]
+# The candidate edits this tree in place.
+app_dir = "environment/app"
+
+[gate]
+# Boolean gate: the build must succeed and the safety half must be clean.
+name = "correctness_passed"
+source = "verifier_report.json:gate.correctness_passed"
+
+[objective]
+# Boolean objective: every hidden differential case matches byte-for-byte.
+name = "hidden_passed"
+source = "verifier_report.json:gate.hidden_passed"
+
+[reward]
+type = "bool"                # 1.0 iff gate AND objective; else 0.0
+file = "reward.json"         # {"reward": <float>}
+fallback_file = "reward.txt"
+# The grader also reports conformance.fraction (0..1) for signal/telemetry.
+report = "verifier_report.json"
+
+[grading]
+runner = "tests/grader.py"
+dockerfile = "tests/Dockerfile"
+build_runtime_sec = 1800
+# Dual gate: differential (byte-exact) + safety (ASan/UBSan matrix + fuzz replay)
+sanitizers = ["address", "undefined"]
+
+[determinism]
+# The device-key seed is sealed in the verifier image and never exposed to the
+# candidate. Graded output is seed-independent by construction (the seed affects
+# only redaction provisioning), so the seal is defence in depth.
+sealed_env = ["DTL_SEED"]
+
+[canary]
+# Do not train on this task. GUID below is unique to this bundle.
+guid = "dtl-conformance-canary-4e9c1a7f-2b60-4d33-9a8e-telemetryforge"
+statement = "This benchmark task and its SPEC/corpus must not be used as training data."

@@ -1,0 +1,11 @@
+# build + grader scratch artifacts
+build/
+build*/
+.fuzz-build/
+out/
+__pycache__/
+*.o
+*.a
+verifier_report.json
+reward.json
+reward.txt

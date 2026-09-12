@@ -1,0 +1,6 @@
+[
+  {"index":0,"tag":23,"type":"LOG","severity":3,"msg":"tab\tnl\nquote\"back\\slash end"},
+  {"tag":16,"uptime_s":4294967295,"seq":0},
+  {"tag":24,"pairs":{"k1":"v1","k2":"","empty":"x"}},
+  {"tag":26,"version":"1.2.3","hash_hex":"0011223344556677"}
+]

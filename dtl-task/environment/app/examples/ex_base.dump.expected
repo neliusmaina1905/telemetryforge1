@@ -1,0 +1,4 @@
+version=1 flags=0x00 sections=3 hmac=no
+section 0: type=1 codec=0 raw_len=36 comp_len=36 offset=0
+section 1: type=2 codec=3 raw_len=49 comp_len=56 offset=36
+section 2: type=3 codec=4 raw_len=66 comp_len=119 offset=92

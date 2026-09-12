@@ -1,0 +1,9 @@
+0 HEARTBEAT uptime_s=4200 seq=295
+1 GEO lat_e7=42000 lon_e7=-42000 alt_mm=42
+2 BATTERY pct=42 temp_c_e1=26 cycles=462
+3 KEYREF slot_id=2 label_len=0 label="" redacted=1
+4 DIAG subsystem=0xff00 blob_len=0 blob= redacted=1
+5 EVENT code=546 payload_len=4 payload=2a2b2c2d
+6 LOG severity=2 msg_len=21 msg="corpus record seed=42"
+7 CONFIG pair_count=2 mode=active index=42
+8 SENSOR sensor_id=42 count=2 samples=63,-2.5

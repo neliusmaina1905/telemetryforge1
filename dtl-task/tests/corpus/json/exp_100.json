@@ -1,0 +1,11 @@
+[
+  {"index":0,"tag":16,"type":"HEARTBEAT","uptime_s":10000,"seq":701},
+  {"index":1,"tag":20,"type":"GEO","lat_e7":100000,"lon_e7":-100000,"alt_mm":100},
+  {"index":2,"tag":21,"type":"BATTERY","pct":0,"temp_c_e1":200,"cycles":1100},
+  {"index":3,"tag":25,"type":"KEYREF","slot_id":4,"redacted":false,"label":"device-key-slot-100"},
+  {"index":4,"tag":19,"type":"DIAG","subsystem":65280,"redacted":false,"blob_hex":"a4a5a6a7a8a9aaab"},
+  {"index":5,"tag":18,"type":"EVENT","code":1300,"payload_hex":"64656667"},
+  {"index":6,"tag":23,"type":"LOG","severity":4,"msg":"corpus record seed=100"},
+  {"index":7,"tag":24,"type":"CONFIG","pairs":{"mode":"active","index":"100"}},
+  {"index":8,"tag":17,"type":"SENSOR","sensor_id":100,"samples":[150,-2.5]}
+]
