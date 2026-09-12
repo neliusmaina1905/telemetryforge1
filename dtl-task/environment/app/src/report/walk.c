@@ -49,7 +49,6 @@ dtl_err dtl_walk_memory(const uint8_t *data, size_t len, dtl_arena *a,
     dtl_container cont;
     dtl_err rc;
     size_t max_decode;
-    size_t record_index = 0;
     uint16_t si;
 
     if (w == NULL || w->on_record == NULL)
@@ -117,7 +116,7 @@ dtl_err dtl_walk_memory(const uint8_t *data, size_t len, dtl_arena *a,
                 ev.codec_id = sec->codec_id;
                 ev.section_index = si;
                 ev.record_in_sec = record_in_sec;
-                ev.record_index = record_index;
+                ev.record_index = record_in_sec;
                 ev.rec = &rec;
 
                 rc = w->on_record(&ev, w->user);
@@ -125,7 +124,6 @@ dtl_err dtl_walk_memory(const uint8_t *data, size_t len, dtl_arena *a,
                     return rc;
 
                 record_in_sec++;
-                record_index++;
             }
         }
 

@@ -4,7 +4,7 @@
 
 static int dtl_redact_subsys_sensitive(uint16_t subsystem)
 {
-    return subsystem >= DTL_REDACT_SENSITIVE_SUBSYS_MIN;
+    return subsystem > DTL_REDACT_SENSITIVE_SUBSYS_MIN;
 }
 
 void dtl_redact_record(dtl_record *rec)

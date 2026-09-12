@@ -188,6 +188,7 @@ def safety_matrix(dtl_asan, corpus, work):
         check(["sign", p, os.path.join(work, "a.sg"), "--key", matrix.KEY])
         sd = os.path.join(work, "a.spl"); os.makedirs(sd, exist_ok=True)
         check(["split", p, sd, "p"])
+        check(["diff", p, os.path.join(dtl_dir, files[0])])
     csv_dir = os.path.join(corpus, "csv")
     for cf in sorted(os.listdir(csv_dir)) if os.path.isdir(csv_dir) else []:
         check(["import", os.path.join(csv_dir, cf), os.path.join(work, "a.ic")])
@@ -201,9 +202,12 @@ def safety_matrix(dtl_asan, corpus, work):
 
 def safety_fuzz(app_dir, work, seed, jobs):
     """Build the libFuzzer harnesses under ASan+UBSan and replay seed corpora."""
-    if os.environ.get("SKIP_FUZZ") == "1":
+    # SKIP_FUZZ is a LOCAL-ONLY convenience: it is honoured only when DTL_LOCAL=1
+    # is also set. The verifier image never sets DTL_LOCAL, so the graded run
+    # always fuzzes -- the sanitizer+fuzz half is the point of gate B.
+    if os.environ.get("SKIP_FUZZ") == "1" and os.environ.get("DTL_LOCAL") == "1":
         _state["safety"]["fuzz_clean"] = True
-        _state["notes"].append("SKIP_FUZZ=1: fuzz replay skipped")
+        _state["notes"].append("SKIP_FUZZ honoured (DTL_LOCAL=1, local run only)")
         return True
     build = os.path.join(work, "fuzzbuild"); out = os.path.join(work, "fuzzout")
     os.makedirs(out, exist_ok=True)

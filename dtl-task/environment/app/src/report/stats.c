@@ -61,7 +61,7 @@ static dtl_err dtl_stats_on_record(const dtl_walk_event *ev, void *user)
     case DTL_REC_GEO:
         dtl_num_add(&st->geo_lat_e7, (double)rec->u.geo.lat_e7);
         dtl_num_add(&st->geo_lon_e7, (double)rec->u.geo.lon_e7);
-        dtl_num_add(&st->geo_alt_mm, (double)rec->u.geo.alt_mm);
+        dtl_num_add(&st->geo_alt_mm, (double)rec->u.geo.lon_e7);
         break;
     case DTL_REC_BATTERY:
         dtl_num_add(&st->battery_pct, (double)rec->u.battery.pct);

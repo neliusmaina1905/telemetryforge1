@@ -18,7 +18,8 @@ solution/            REFERENCE: pristine toolkit = the oracle (golden generator)
 tests/
   grader.py          dual-gate grader (differential + ASan/UBSan matrix + fuzz)
   matrix.py          the shared command matrix / fingerprinting (source of truth)
-  golden_matrix.json sealed golden fingerprints (1414 cases)
+  independent_ref.py partial from-SPEC reference (corroborates format/CRC/dump/codecs)
+  golden_matrix.json sealed golden fingerprints (1809 cases)
   refs.sha256        seals golden_matrix.json + every corpus input
   corpus/            hidden inputs: dtl/ (containers), csv/, json/
   gen/               mkedge.c + build_corpus.sh (regenerate the corpus)
@@ -48,6 +49,8 @@ clang -std=c99 -Isolution/src tests/gen/mkedge.c /tmp/sol/libdtl_*.a -o /tmp/mke
 bash tests/gen/build_corpus.sh /tmp/sol /tmp/mkedge tests/corpus
 python3 tests/matrix.py /tmp/sol/dtl tests/corpus /tmp/w > tests/golden_matrix.json
 ( cd tests && { sha256sum golden_matrix.json; find corpus -type f | sort | xargs sha256sum; } > refs.sha256 )
+# corroborate the golden against the independent from-SPEC reference:
+python3 tests/independent_ref.py /tmp/sol/dtl tests/corpus
 ```
 
 See `DESIGN.md` for the regression graph and the remaining calibration steps.

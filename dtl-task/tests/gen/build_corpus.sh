@@ -10,12 +10,12 @@ DTL="$BIN/dtl"; GEN="$BIN/dtl_gen_corpus"
 rm -rf "$OUT"; mkdir -p "$OUT/dtl" "$OUT/csv" "$OUT/json"
 
 # --- base procedural containers (store/lz77/dict sections; redaction material)
-for s in 1 7 42 100 255 1000 65536 314159; do
+for s in 1 3 7 13 42 77 100 255 256 1000 4096 65535 65536 314159 1000003; do
     "$GEN" "$s" "$OUT/dtl/base_$s.dtl" >/dev/null
 done
 
 # --- edge store containers (single-purpose) -------------------------------
-for k in bigval descend overlap run256 dictcollide smalldiag manyrec; do
+for k in bigval descend overlap run256 dictcollide smalldiag manyrec dups dupsvar; do
     "$MKEDGE" "$k" "$OUT/dtl/edge_$k.dtl" >/dev/null
 done
 
@@ -52,6 +52,20 @@ crc = zlib.crc32(bytes(b[0:8])) & 0xffffffff
 b[8:12] = crc.to_bytes(4, "little")
 open(f"{d}/mal_version.dtl", "wb").write(b)
 open(f"{d}/mal_truncated.dtl", "wb").write(src[:len(src)//2])  # truncated blob region
+# A dict-coded section whose sole token id equals entry_count (one past the
+# last valid id): a correct decoder rejects it; an off-by-one bound reads past
+# the phrase table. Hand-built valid container around a minimal dict blob.
+blob = bytes([0x01,0x00,  0x01,0x41,  0x01,0x00])   # entry_count=1; phrase "A"; token id=1
+hdr = bytearray([0x44,0x54,0x4C,0x01, 0x01, 0x00, 0x01,0x00])   # magic,ver,flags,section_count=1
+crc = zlib.crc32(bytes(hdr)) & 0xffffffff
+hdr += crc.to_bytes(4,"little")
+tbl = bytearray()
+tbl += (1).to_bytes(2,"little")        # type
+tbl += bytes([0x04, 0x00])             # codec_id=dict, reserved
+tbl += (1).to_bytes(4,"little")        # raw_len
+tbl += (len(blob)).to_bytes(4,"little")# comp_len
+tbl += (0).to_bytes(4,"little")        # offset
+open(f"{d}/mal_dicttoken.dtl","wb").write(bytes(hdr)+bytes(tbl)+blob)
 PY
 
 # --- import inputs: exact exporter output (round-trippable) ----------------

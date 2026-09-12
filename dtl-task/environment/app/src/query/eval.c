@@ -216,9 +216,10 @@ static int dtl_str_cmp(const dtl_value *a, const dtl_value *b, dtl_cmp_op op)
     return 0;
 }
 
-/* Total comparison: none never matches; mismatched types are unequal. */
+/* Compare two resolved operands under op, across value kinds. */
 static int dtl_compare(const dtl_value *l, const dtl_value *r, dtl_cmp_op op)
 {
+    /* An absent operand is distinct from any present value. */
     if (l->kind == DTL_VAL_NONE || r->kind == DTL_VAL_NONE)
         return op == DTL_CMP_NE;
     if (l->kind == DTL_VAL_INT && r->kind == DTL_VAL_INT)

@@ -118,6 +118,19 @@ def run_matrix(dtl, corpus_root, work):
                 blob += sf.encode() + b":" + f.read()
         cases[f"{b}|split"] = _sha(blob)
 
+    # diff pairs (exercise the shared record comparator directly)
+    DIFF_PAIRS = [
+        ("edge_dups.dtl", "edge_dups.dtl"),        # identical -> 0
+        ("edge_dups.dtl", "edge_dupsvar.dtl"),     # BATTERY temp-only differences
+        ("edge_manyrec.dtl", "edge_dups.dtl"),     # tag/length mismatch
+        ("base_42.dtl", "base_100.dtl"),           # field-level differences
+        ("base_1.dtl", "base_1.dtl"),
+    ]
+    for x, y in DIFF_PAIRS:
+        px, py = os.path.join(dtl_dir, x), os.path.join(dtl_dir, y)
+        if os.path.exists(px) and os.path.exists(py):
+            r.read(cases, f"{x}~{y}|diff", ["diff", px, py])
+
     # merge across the procedural base_* files (deterministic set/order)
     bases = [os.path.join(dtl_dir, f) for f in files if f.startswith("base_")]
     of = os.path.join(r.work, "merged.dtl")

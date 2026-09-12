@@ -155,7 +155,7 @@ static void dtl_cli_print_record(FILE *out, size_t index, const dtl_record *rec)
         {
             char rxb[16];
             /* Link class follows the parsed interface id. */
-            const char *ifkind = rec->u.net.iface_id >= 128 ? "ext" : "int";
+            const char *ifkind = rec->u.net.iface_id > 128 ? "ext" : "int";
             dtl_render_u32(rxb, sizeof rxb, rec->u.net.rx_bytes);
             fprintf(out, " iface_id=%u/%s rx_bytes=%s tx_bytes=%u rx_pkts=%u tx_pkts=%u",
                     rec->u.net.iface_id, ifkind, rxb, rec->u.net.tx_bytes,

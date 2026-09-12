@@ -1,6 +1,5 @@
 #include "codec/lz77.h"
 
-#include <string.h>
 
 #define DTL_LZ77_WINDOW    4096u   /* max back-reference distance */
 #define DTL_LZ77_MIN_MATCH 3u      /* shortest match worth encoding */
@@ -133,7 +132,8 @@ dtl_err dtl_lz77_decode(const uint8_t *in, size_t in_len,
                     return DTL_ERR_RANGE;
 
                 src = o - offset;
-                memcpy(out + o, out + src, length); /* bulk copy of the match */
+                for (k = length; k-- > 0; )
+                    out[o + k] = out[src + k];
                 o += length;
             } else {
                 if (out_cap - o < 1)

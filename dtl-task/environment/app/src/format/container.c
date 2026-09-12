@@ -37,7 +37,7 @@ static dtl_err dtl_container_read_table(dtl_buf *b, dtl_arena *a,
             return rc;
         if ((rc = dtl_buf_read_u8(b, &reserved)) != DTL_OK)
             return rc;
-        (void)reserved; /* reserved byte tolerated */
+        (void)reserved;
         if ((rc = dtl_buf_read_u32(b, &secs[i].raw_len)) != DTL_OK)
             return rc;
         if ((rc = dtl_buf_read_u32(b, &secs[i].comp_len)) != DTL_OK)
@@ -131,7 +131,6 @@ dtl_err dtl_container_parse(dtl_buf *b, dtl_arena *a, dtl_container *out)
 
     if ((rc = dtl_buf_read_u8(b, &flags)) != DTL_OK)
         return rc;
-    /* reserved flag bits tolerated */
 
     if ((rc = dtl_buf_read_u16(b, &section_count)) != DTL_OK)
         return rc;

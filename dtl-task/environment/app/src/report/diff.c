@@ -135,7 +135,6 @@ static int dtl_record_compare(const dtl_record *ra, const dtl_record *rb,
         break;
     case DTL_REC_BATTERY:
         DTL_DIFF_U(u.battery.pct, "%u");
-        DTL_DIFF_U(u.battery.temp_c_e1, "%d");
         DTL_DIFF_U(u.battery.cycles, "%u");
         break;
     case DTL_REC_NET:

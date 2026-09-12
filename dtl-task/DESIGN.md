@@ -43,38 +43,66 @@ because the reference `topk` has a latent OOB when `n > candidate_count`.
 ## Regression graph (all applied to `environment/app`, all spec-defined)
 
 Each regression is a divergence from a rule pinned in `SPEC.md`. "Bites" = the
-class of hidden cases that diverge.
+class of hidden cases that diverge. The set is deliberately **de-archetyped**
+(no recognizable famous-C-bug shapes) and **cross-module/cascading**, and the
+regressed code carries **no breadcrumb comments** -- it reads as plausible,
+intentional code, so localization requires reasoning from the spec, not grep.
 
-| # | Site | Change | Spec rule | Bites | Flavor |
-|---|------|--------|-----------|-------|--------|
-| R1 | codec/lz77.c decode | byte-by-byte copy -> `memcpy` | 3.4 overlap-safe copy | LZ77 sections with overlapping matches | wrong bytes **and** ASan overlap (both gates) |
-| R2 | codec/varint.c decode | `shift > LAST` -> `>=` | 3.3 fifth group valid | varint sections with values >= 2^28 | rejects-valid (error) |
-| R3 | codec/delta.c decode | unzigzag `^(0-(z&1))` -> `^(z&1)` | 3.6 zig-zag | delta sections with negative steps | wrong bytes |
-| R4 | codec/base32.c decode | pad-1 -> 3 data bytes (not 4) | 3.7 final-quantum map | base32 sections with raw_len%5==4 | wrong length (error) |
-| R5 | codec/rle.c encode | run cap 255 -> allows 256 (wraps to 0) | 3.2 max run 255 | re-encode to rle of a >=256 run | wrong output bytes |
-| R6 | codec/dict.c encode | dedup by length only (drop memcmp) | 3.5 content-equal dedup | any dict re-encode with >1 same-length block | wrong output bytes |
-| R7 | query/eval.c | missing-field compare returns `op==NE` | 5 none never matches | `field != const` over records lacking the field | wrong record set (query + select) |
-| R8 | format/container.c | drop reserved-flag-bit check | 1.1 step 3 | crafted containers with a reserved flag bit | accepts-invalid |
-| R9 | format/container.c | drop reserved-section-byte check | 1.1 step 6 | crafted containers with reserved != 0 | accepts-invalid |
-| R10 | report/export.c | CSV DIAG subsystem `%u` -> `%x` | 6.6 subsystem decimal | any CSV export of a DIAG record | wrong text |
+Cascading keystones (a fix here is prerequisite for a whole class, and forces
+reading across the tree):
 
-Stubs (return `not implemented`; candidate re-implements from spec):
-`timeline`, `topk`, `dedup`, `sample`, `import-json` (report/{timeline,topk,dedup,sample,jimport}.c).
+| # | Site | Change | Spec rule | Cascades to |
+|---|------|--------|-----------|-------------|
+| K1 | report/walk.c | `record_index` reset per-section (not global) | 6.1 global index | export csv/json index, topk `record=`, timeline `first_record_index` -- **and the candidate's own re-implemented topk/timeline, which call walk** -- on every multi-section container |
+| K2 | crypto/redact.c | DIAG sensitive `>= 0xFF00` -> `> 0xFF00` | 4.1 threshold | `decode` and `query` on every 0xFF00-subsystem DIAG (the base corpus) |
+| K3 | report/diff.c | BATTERY comparator omits `temp_c_e1` | 6.9 first differing field | `diff` (and would cascade to a from-spec `dedup`) on temp-only differences |
+
+Codec regressions (subtle, spec-semantic; each bites only its codec's sections):
+
+| # | Site | Change | Spec rule | Flavor |
+|---|------|--------|-----------|--------|
+| C1 | codec/lz77.c decode | forward byte-copy -> **reverse** byte-copy | 3.4 overlap-safe copy | wrong bytes on overlapping matches (memory-safe; not the `memcpy` archetype) |
+| C2 | codec/varint.c decode | `shift > 28` -> `>= 28` | 3.3 fifth group valid | rejects legitimate values >= 2^28 |
+| C3 | codec/delta.c decode | unzigzag `^(0-(z&1))` -> `^(z&1)` | 3.6 zig-zag | wrong bytes on negative deltas |
+| C4 | codec/base32.c decode | pad-1 -> 3 data bytes (not 4) | 3.7 final-quantum map | wrong length on raw_len%5==4 |
+| C5 | codec/rle.c encode | run cap 255 -> allows 256 (wraps to 0) | 3.2 max run 255 | wrong output re-encoding a >=256 run |
+| C6 | codec/dict.c encode | dedup compares only first `len-1` bytes | 3.5 content-equal dedup | collapses blocks agreeing on all-but-last byte |
+| C7 | **codec/dict.c decode** | token bound `id >= n` -> `id > n` | 3.5 token bounds | **subtle OOB read** on a crafted `id==entry_count` -> ASan `use-after-poison` (the gate-B teeth; not an archetype) |
+
+Format / query / render regressions:
+
+| # | Site | Change | Spec rule | Flavor |
+|---|------|--------|-----------|--------|
+| F1 | format/container.c | drop reserved-flag-bit check | 1.1 step 3 | accepts-invalid (crafted flag) |
+| F2 | format/container.c | drop reserved-section-byte check | 1.1 step 6 | accepts-invalid (crafted reserved) |
+| Q1 | query/eval.c | missing-field compare returns `op==NE` | 5 none never matches | wrong record set (`query` + `select` write) |
+| S1 | report/stats.c | `geo.alt_mm` aggregate fed `lon_e7` | 6.4 aggregate source | wrong `geo.alt_mm` stats line |
+| R1 | report/export.c | CSV DIAG subsystem `%u` -> `%x` | 6.6 subsystem decimal | wrong CSV text |
+| N1 | cli/cli.c | NET class `iface_id >= 128` -> `> 128` | 6.1 NET render | wrong `int`/`ext` at iface_id==128 |
+
+Stubs (return `not implemented`; candidate re-implements from spec, and the
+re-implementations must call the *corrected* walk/codecs, so they join the
+comprehension core rather than being isolated transcription):
+`timeline`, `topk`, `dedup`, `sample`, `import-json`.
 
 ## Dependency order / interaction chains
 
-- Codec-decode regressions (R1-R4) bite only sections using that codec, so a
+- **K1 (walk) is the widest keystone**: it silently corrupts the record index
+  used by many read commands *and* by the candidate's own re-implemented
+  `topk`/`timeline` (which call `dtl_walk`), so a plausible-looking topk still
+  fails until walk is understood.
+- Codec-decode regressions (C1-C4, C7) bite only sections using that codec, so a
   mixed-codec container fails on exactly the records from the wrong codec: the
   byte-diff points at a symptom, and the solver must reason back to the codec.
-- Encode regressions (R5, R6) surface only after re-encode+re-decode: `repack`,
-  and any command that preserves a source codec (`select`/`dedup`/`sample`/
-  `sign` over a container whose section uses dict/rle). Fixing a codec's decode
-  can pass `dump`/`decode` yet still fail `repack` until encode conforms too.
-- R7 corrupts both `query` (read) and `select` (which writes a container), so a
+- Encode regressions (C5, C6) surface only after re-encode+re-decode: `repack`,
+  and any command that preserves a source codec (`select`/`sign` over a
+  container whose section uses dict/rle). Fixing a codec's decode can pass
+  `dump`/`decode` yet still fail `repack` until encode conforms too.
+- Q1 corrupts both `query` (read) and `select` (which writes a container), so a
   query bug becomes a round-trip corruption.
-- The stubs (`timeline`/`topk`/`dedup`/`sample` read decoded records) only pass
-  once the codec keystones are fixed, joining implement-from-spec volume to the
-  comprehension core.
+- K2/K3/N1/S1/R1 spread comprehension across redaction, the diff comparator,
+  the render layer, and the aggregators -- modules a codec-only bug hunt never
+  touches.
 
 ## Corpus (`tests/corpus/`, sealed by `tests/refs.sha256`)
 
@@ -87,26 +115,44 @@ Stubs (return `not implemented`; candidate re-implements from spec):
 - `signed_42` (explicit-key HMAC), `csv/` and `json/` inputs for the importers
   (exporter output + hand-written JSON grammar-coverage files).
 
-1414 differential cases total; the starter diverges on ~48% and fails safety.
+1809 differential cases total; the starter diverges on ~50% and fails safety.
+The `dups`/`dupsvar` pair isolates a temp-only difference for the diff
+comparator; `mal_dicttoken` is the hand-built dict container that triggers C7.
+
+## Independent reference (partial)
+
+`tests/independent_ref.py` is a second implementation written **from SPEC.md
+only** (not ported from the C sources). It currently covers CRC-32 (1.2), the
+container header + section-table parse and blob-region range checks (1.1), the
+exact `dump` output (6.3), and the base32/varint decoders (3.3/3.7). Run against
+the reference it agrees on all containers (`46 checked; 42 parse+CRC agree; 42
+dump agree; decoders self-consistent`). Authoring it already surfaced one spec
+gap (the step-8 blob-region range check), which was reconciled. This shrinks the
+"golden == whatever the binary does" trust surface for the format/CRC/dump/codec
+portion; extending it to the record renderers and the report commands is the
+path to full totality.
 
 ## Validation status (reproduce with `tests/grader.py <tree>`)
 
-- Oracle (`solution/`): conformance 1414/1414, safety clean (matrix + fuzz),
-  reward 1.0.
-- Starter (`environment/app/`, "nop"): conformance 736/1414, safety FAIL,
-  reward 0.0.
-- Golden is byte-identical under two different `DTL_SEED` values
-  (seed-independence confirmed).
+- Oracle (`solution/`): conformance 1809/1809, safety clean (matrix + fuzz),
+  reward 1.0; full grade run ~27s (budget 1800s).
+- Starter (`environment/app/`, "nop"): conformance 911/1809, safety FAIL
+  (ASan `memcpy`-free now; the teeth are C7's `use-after-poison` on
+  `mal_dicttoken` plus the codec error/​wrong-byte divergences), reward 0.0.
+- Golden is byte-identical under two different `DTL_SEED` values.
 - `refs.sha256` integrity is checked at grade time.
+- `SKIP_FUZZ` is honoured only when `DTL_LOCAL=1`; the verifier image sets
+  neither, so the graded run always includes the fuzz half.
 
 ## Honest caveats / remaining calibration (measure, do not reason)
 
-1. **Independent reference.** Golden is generated from the reference
-   implementation, not from a second independent implementation. To fully
-   satisfy the fairness/totality check, author a second from-`SPEC.md`
-   implementation (or an independently-audited golden set) and reconcile every
-   disagreement into `SPEC.md`. A partial Python cross-check of CRC, header
-   parse, and codec round-trips is a cheaper first step.
+1. **Independent reference (partially done).** `tests/independent_ref.py`
+   corroborates the format/CRC/dump/base32/varint subset from the spec text
+   alone; it already forced one spec reconciliation. It does **not** yet cover
+   the record renderers, the query engine, or the report commands, so the golden
+   for those still rests on the reference implementation. Extending the
+   independent reference to those surfaces (or an independently-authored golden
+   set) is the remaining fairness work.
 2. **200M-token calibration is not yet measured.** The design maximizes the
    token multipliers (blind edge iteration on an all-or-nothing hidden gate;
    ~21k lines re-read per cycle; ASan debugging), but the only proof is a

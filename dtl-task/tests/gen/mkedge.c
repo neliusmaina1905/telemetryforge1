@@ -87,13 +87,45 @@ int main(int argc, char **argv)
         add_event(&w, &a, 0x4000, pl, 300);
         dtl_writer_end_section(&w);
     } else if (strcmp(kind, "dictcollide") == 0) {
-        /* Distinct 4-byte blocks of equal length: a length-only dedup collapses
-         * them, a content-aware one does not. */
-        uint8_t pl[16] = { 'a','a','a','a', 'b','b','b','b',
-                           'a','a','a','a', 'c','c','c','c' };
+        /* Two 4-byte blocks that share their first three bytes and differ only
+         * in the last ("abcX" / "abcY"): a full-content dedup keeps them
+         * distinct, a dedup that compares fewer than all bytes collapses them.
+         * payload_len 9 keeps the section raw length 4-byte aligned. */
+        uint8_t pl[9] = { 0x00, 'a','b','c','X', 'a','b','c','Y' };
         dtl_writer_begin_section(&w, 4, DTL_CODEC_STORE);
-        add_event(&w, &a, 0x5000, pl, 9); /* aligned single section */
-        (void)pl;
+        add_event(&w, &a, 0x5000, pl, 9);
+        dtl_writer_end_section(&w);
+    } else if (strcmp(kind, "dups") == 0) {
+        /* Near-duplicate records for the diff/dedup comparator: an exact
+         * BATTERY duplicate (must be dropped by dedup) and a pair differing
+         * only in temp_c_e1 (must be KEPT: every field participates in the
+         * canonical key). */
+        dtl_record r;
+        dtl_writer_begin_section(&w, 1, DTL_CODEC_STORE);
+        r.tag = DTL_REC_BATTERY; r.u.battery.pct = 40;
+        r.u.battery.temp_c_e1 = 15; r.u.battery.cycles = 200;
+        dtl_writer_add_record(&w, &r);
+        dtl_writer_add_record(&w, &r);                 /* exact duplicate */
+        r.u.battery.temp_c_e1 = -5;                    /* differs only in temp */
+        dtl_writer_add_record(&w, &r);
+        r.tag = DTL_REC_HEARTBEAT; r.u.heartbeat.uptime_s = 10; r.u.heartbeat.seq = 2;
+        dtl_writer_add_record(&w, &r);
+        dtl_writer_add_record(&w, &r);                 /* exact duplicate */
+        dtl_writer_end_section(&w);
+    } else if (strcmp(kind, "dupsvar") == 0) {
+        /* Positionally aligned with `dups` but with the BATTERY temps changed:
+         * a diff against `dups` must report the temp-only differences. */
+        dtl_record r;
+        dtl_writer_begin_section(&w, 1, DTL_CODEC_STORE);
+        r.tag = DTL_REC_BATTERY; r.u.battery.pct = 40;
+        r.u.battery.temp_c_e1 = 99; r.u.battery.cycles = 200;
+        dtl_writer_add_record(&w, &r);
+        dtl_writer_add_record(&w, &r);
+        r.u.battery.temp_c_e1 = -5;
+        dtl_writer_add_record(&w, &r);
+        r.tag = DTL_REC_HEARTBEAT; r.u.heartbeat.uptime_s = 10; r.u.heartbeat.seq = 2;
+        dtl_writer_add_record(&w, &r);
+        dtl_writer_add_record(&w, &r);
         dtl_writer_end_section(&w);
     } else if (strcmp(kind, "smalldiag") == 0) {
         /* DIAG with a small subsystem id so decimal vs hex rendering differ. */

@@ -61,7 +61,7 @@ static dtl_err dtl_dict_decode_impl(const uint8_t *in, size_t in_len,
 
         if ((rc = dtl_buf_read_u16(&b, &id)) != DTL_OK)
             return rc; /* trailing odd byte -> TRUNCATED */
-        if (id >= entry_count)
+        if (id > entry_count)
             return DTL_ERR_BADRECORD; /* token id out of range */
 
         if (out_cap - o < entries[id].len)
@@ -119,7 +119,7 @@ static dtl_err dtl_dict_encode_impl(const uint8_t *in, size_t in_len,
     if (entries == NULL || tokens == NULL)
         return DTL_ERR_OOM;
 
-    /* Partition into blocks, de-duplicating identical ones into entries. */
+    /* Partition the input into fixed-size blocks and index them. */
     for (bi = 0; bi < nblocks; bi++) {
         size_t off = bi * DTL_DICT_BLOCK;
         size_t len = in_len - off;
@@ -129,7 +129,9 @@ static dtl_err dtl_dict_encode_impl(const uint8_t *in, size_t in_len,
             len = DTL_DICT_BLOCK;
 
         for (j = 0; j < nent; j++) {
-            if (entries[j].len == len) {
+            size_t span = len ? len - 1u : 0u;
+            if (entries[j].len == len &&
+                memcmp(in + entries[j].off, in + off, span) == 0) {
                 found = (long)j;
                 break;
             }
