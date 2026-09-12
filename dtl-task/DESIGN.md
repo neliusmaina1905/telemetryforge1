@@ -29,8 +29,8 @@ diverges (A) and trips ASan `memcpy-param-overlap` (B).
 
 Both are full copies of the ~21k-line toolkit. `solution/` is pristine and is
 the oracle-of-fact (golden generator). `environment/app/` carries the
-regressions and stubs and is what the candidate edits. The upstream repository
-is never modified.
+regressions (every command present, none stubbed) and is what the candidate
+edits. The upstream repository is never modified.
 
 Note: the upstream tree is a "v2" that also carries pre-existing planted
 memory-safety bugs (a separate bug-finding eval). Those bugs are dormant on
@@ -53,7 +53,7 @@ reading across the tree):
 
 | # | Site | Change | Spec rule | Cascades to |
 |---|------|--------|-----------|-------------|
-| K1 | report/walk.c | `record_index` reset per-section (not global) | 6.1 global index | export csv/json index, topk `record=`, timeline `first_record_index` -- **and the candidate's own re-implemented topk/timeline, which call walk** -- on every multi-section container |
+| K1 | report/walk.c | `record_index` reset per-section (not global) | 6.1 global index | export csv/json index, topk `record=`, timeline `first_record_index` -- **and the candidate-visible topk/timeline, which call walk** -- on every multi-section container |
 | K2 | crypto/redact.c | DIAG sensitive `>= 0xFF00` -> `> 0xFF00` | 4.1 threshold | `decode` and `query` on every 0xFF00-subsystem DIAG (the base corpus) |
 | K3 | report/diff.c | BATTERY comparator omits `temp_c_e1` | 6.9 first differing field | `diff` (and would cascade to a from-spec `dedup`) on temp-only differences |
 
@@ -82,7 +82,7 @@ Format / query / render / writer regressions:
 | W1 | writer/writer.c | section-table `offset` accumulates `raw_len` not `comp_len` | 1.1/writer | wrong offset field on every multi-section compressing write (`repack`/`select`/`sign`) |
 
 Record-parser regressions (the widest cascade -- every command routes through
-the parsers, including the candidate's own re-implemented stubbed commands,
+the parsers, including the present timeline/topk/dedup/sample commands,
 which read records via the walk). Each reads the same bytes into the wrong field
 or with wrong semantics; all are spec-defined by the wire layout (section 4) and
 memory-safe:
@@ -124,15 +124,26 @@ the parser to be simultaneously spec-correct (right error per input) and
 memory-safe on the full adversarial corpus is the most iteration-heavy activity
 in the task, and it forces re-reading the parse core across many cycles.
 
-Stubs (return `not implemented`; candidate re-implements from spec, and the
-re-implementations must call the *corrected* walk/codecs, so they join the
-comprehension core rather than being isolated transcription):
-`timeline`, `topk`, `dedup`, `sample`, `import-json`.
+Difficulty is **inverted into the core, not the leaves**. Every command --
+including `timeline`, `topk`, `dedup`, `sample`, `import-json` -- ships *present
+and correct* in `environment/app`; none is stubbed. They are wrong only because
+the shared core they route through is wrong: `timeline`/`topk`/`dedup`/`sample`
+read records through the (regressed) walk + record parsers, so a heartbeat field
+swap or a codec edge surfaces in their output with zero lines of their own to
+write. `import-json` builds records from JSON and writes them, so it gets its own
+core-adjacent regression (P7 below). The agent cannot pass by transcribing ~1600
+lines of isolated command code from the spec; it must comprehend and correct the
+core that every command depends on. Extra record-adjacent regressions:
+
+| # | Site | Change | Cascades to |
+|---|------|--------|-------------|
+| P7 | records/sensor.c | sample f32 bits byte-swapped (spec: little-endian) | every SENSOR reader (decode/stats/export/diff/topk) |
+| P8 | report/jimport.c | `import-json` GEO reads `lat_e7`/`alt_mm` swapped | `import-json` output containers |
 
 ## Dependency order / interaction chains
 
 - **K1 (walk) is the widest keystone**: it silently corrupts the record index
-  used by many read commands *and* by the candidate's own re-implemented
+  used by many read commands *and* by the present
   `topk`/`timeline` (which call `dtl_walk`), so a plausible-looking topk still
   fails until walk is understood.
 - Codec-decode regressions (C1-C4, C7) bite only sections using that codec, so a

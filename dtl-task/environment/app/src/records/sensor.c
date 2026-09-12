@@ -43,6 +43,8 @@ dtl_err dtl_sensor_parse(const uint8_t *val, size_t len,
             uint32_t bits;
             if ((rc = dtl_buf_read_u32(&b, &bits)) != DTL_OK)
                 return rc; /* unreachable given the exact-length check above */
+            bits = ((bits & 0x000000FFu) << 24) | ((bits & 0x0000FF00u) << 8) |
+                   ((bits & 0x00FF0000u) >> 8) | ((bits & 0xFF000000u) >> 24);
             memcpy(&samples[i], &bits, sizeof samples[i]);
         }
     }

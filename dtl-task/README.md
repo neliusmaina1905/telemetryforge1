@@ -12,14 +12,14 @@ hidden corpus, and sanitizer/fuzz safety.
 task.toml            task metadata (paradigm, gates, reward, sealed seed, canary)
 instruction.md       what the candidate sees
 DESIGN.md            maintainer notes: regression graph, chains, calibration
-environment/app/     STARTER: the regressed + stubbed toolkit + SPEC.md +
+environment/app/     STARTER: the pervasively-regressed toolkit (all commands present) + SPEC.md +
                      check.sh (coarse local proxy) + examples/  (candidate edits here)
 solution/            REFERENCE: pristine toolkit = the oracle (golden generator)
 tests/
   grader.py          dual-gate grader (differential + ASan/UBSan matrix + fuzz)
   matrix.py          the shared command matrix / fingerprinting (source of truth)
   independent_ref.py partial from-SPEC reference (format/CRC/dump/codecs + adversarial reject-contract)
-  golden_matrix.json sealed golden fingerprints (4069 cases)
+  golden_matrix.json sealed golden fingerprints (3173 cases)
   refs.sha256        seals golden_matrix.json + every corpus input
   corpus/            hidden inputs: dtl/ (containers), csv/, json/, adv/ (226 crafted-malformed)
   gen/               mkedge.c + mkadv.py + build_corpus.sh (regenerate the corpus)

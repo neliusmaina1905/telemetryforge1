@@ -5,12 +5,15 @@ binary container format: a decoder, seven codecs, a query engine, a writer, and
 a family of reporting and transformation commands, all behind the `dtl`
 command-line front end.
 
-The implementation is **under-conforming**. Across the pipeline -- header and
-section-table parsing, CRC and HMAC coverage, TLV framing, the seven codecs, the
-query evaluator, the record renderers, and the report/transform commands -- the
-behaviour diverges from the specification in `/app/SPEC.md`, and several report
-commands are not implemented at all. Your job is to make the toolkit conform to
-`SPEC.md` exactly.
+The implementation is **pervasively under-conforming**. Every command is present
+and compiles, but its behaviour diverges from the specification in `/app/SPEC.md`
+because the shared core it is built on is wrong in many small, interacting ways:
+header and section-table parsing, CRC and HMAC coverage, TLV framing, the seven
+codecs (decode and encode), the record parsers, the query evaluator, the record
+renderers, the container writer, and the report aggregators. A single record
+parser or codec defect surfaces as wrong bytes across many commands at once, so
+there is no single bug to find -- there is a system to be made conformant. Your
+job is to make the toolkit conform to `SPEC.md` exactly.
 
 ## What "done" means
 
