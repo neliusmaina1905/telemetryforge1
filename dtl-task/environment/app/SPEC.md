@@ -2,9 +2,9 @@
 
 This document is the **contract**. A reviewer who reads only this file must be
 able to produce, for any input, the exact bytes the reference toolkit produces.
-Conformance is judged **byte-for-byte** after the canonicalization in
-`tests/matrix.py` (exit code + stdout + first diagnostic line of stderr, plus
-the produced output-file bytes for commands that write a container).
+Conformance is judged **byte-for-byte** over a fixed fingerprint of each run:
+its exit code, its stdout, the first diagnostic line of stderr, and the produced
+output-file bytes for commands that write a container.
 
 Where this document and the shipped code disagree on a *graded* behaviour, this
 document is authoritative for intent, but the reference implementation defines

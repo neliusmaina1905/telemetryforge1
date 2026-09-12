@@ -1,59 +1,63 @@
-# DTL Toolkit conformance task -- comprehension x prediction.
-#
-# The candidate must make a pervasively under-conforming C toolkit conform to
-# SPEC.md, judged by a byte-exact differential oracle over a large sealed hidden
-# corpus AND a sanitizer/fuzz safety gate. The two gates constrain each other:
-# a byte-matching fix that introduces UB fails safety; a safe fix that changes a
-# byte fails conformance.
+schema_version = "1.3"
 
 [task]
-name = "dtl-toolkit-conformance"
+name = "afterquery/dtl-toolkit-conformance"
+version = "1.0.0"
+description = "Make a pervasively under-conforming C99 telemetry-log toolkit produce byte-exact output against a sealed spec, judged by a differential oracle plus a sanitizer/fuzz safety gate."
+authors = [{ name = "Alex Korir", email = "kchepsoo@gmail.com" }]
+keywords = [
+  "c99",
+  "binary-format",
+  "codecs",
+  "differential-oracle",
+  "sanitizer",
+  "conformance",
+]
+
+# The reference run (oracle) is the only thing this bounds. solve.sh copies the
+# correct sources over /app/src and rebuilds; a couple of minutes is ample, this
+# is generous headroom.
+[agent]
+timeout_sec = 3600.0
+
+[metadata.scoring]
+# Implementation task: the untouched tree fails the gate (it neither conforms
+# byte-for-byte nor survives the sanitizer/fuzz safety corpus). A solve is the
+# gate turning green.
 paradigm = "implementation"
-author = "Alex Korir"
-summary = """
-Make the DTL (Device Telemetry Log) C toolkit conform to /app/SPEC.md. The
-implementation under-conforms across interacting modules (header/section table,
-CRC/HMAC, TLV framing, seven codecs, the query evaluator, record renderers, and
-the report/transform commands) and several report commands are stubbed. Success
-is byte-exact output on a sealed hidden corpus across every command AND a
-sanitizer-clean, crash-free run of that corpus and the fuzz seed corpora.
-"""
 
-[entrypoint]
-# The candidate edits this tree in place.
-app_dir = "environment/app"
+# One gate: build succeeds AND every hidden differential case matches
+# byte-for-byte AND the ASan/UBSan + fuzz safety corpus is clean. reward.txt is
+# 1 exactly when this key is true.
+gate = { key = "correctness_passed" }
 
-[gate]
-# Boolean gate: the build must succeed and the safety half must be clean.
-name = "correctness_passed"
-source = "verifier_report.json:gate.correctness_passed"
+# Signal/leaderboard gradient: the fraction of the sealed matrix reproduced
+# byte-for-byte. The gate already requires 1.0, so this is monotone headroom for
+# the probe; the untouched tree sits at the baseline below.
+objectives = [
+  { key = "conformance_fraction", direction = "higher", baseline = 0.624645, tolerance = 0.0, tolerance_kind = "abs", unit = "fraction", saturation = 1.0 },
+]
 
-[objective]
-# Boolean objective: every hidden differential case matches byte-for-byte.
-name = "hidden_passed"
-source = "verifier_report.json:gate.hidden_passed"
+# tests/test.sh builds the candidate tree twice (dtl + dtl_asan), runs the
+# 3173-case differential matrix, the sanitizer matrix over the conformance +
+# adversarial corpora, and the libFuzzer seed-corpus replay. Fits comfortably.
+verifier_runtime_sec = 3600
+# The agent image is apt + COPY; the verifier image adds the Clang sanitizer
+# toolchain. Both build well inside this.
+build_runtime_sec = 3600
 
-[reward]
-type = "bool"                # 1.0 iff gate AND objective; else 0.0
-file = "reward.json"         # {"reward": <float>}
-fallback_file = "reward.txt"
-# The grader also reports conformance.fraction (0..1) for signal/telemetry.
-report = "verifier_report.json"
+# Offline, in-container proxy the agent can run to see progress without the
+# sealed verifier. It is coarse (public happy-path examples + in-tree smokes);
+# passing it does not imply passing the hidden suite.
+self_check = "/app/check.sh"
 
-[grading]
-runner = "tests/grader.py"
-dockerfile = "tests/Dockerfile"
-build_runtime_sec = 1800
-# Dual gate: differential (byte-exact) + safety (ASan/UBSan matrix + fuzz replay)
-sanitizers = ["address", "undefined"]
+[verifier]
+# The verifier runs in its own container built from tests/Dockerfile, so nothing
+# the grader trusts (golden, corpus, grader, sealed seed, from-spec reference)
+# is reachable from the agent's tree.
+environment_mode = "separate"
+timeout_sec = 3600.0
 
-[determinism]
-# The device-key seed is sealed in the verifier image and never exposed to the
-# candidate. Graded output is seed-independent by construction (the seed affects
-# only redaction provisioning), so the seal is defence in depth.
-sealed_env = ["DTL_SEED"]
-
-[canary]
-# Do not train on this task. GUID below is unique to this bundle.
-guid = "dtl-conformance-canary-4e9c1a7f-2b60-4d33-9a8e-telemetryforge"
-statement = "This benchmark task and its SPEC/corpus must not be used as training data."
+[verifier.environment]
+# The verifier needs the network at build time (apt) but not at verify time.
+network_mode = "no-network"

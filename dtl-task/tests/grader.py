@@ -58,17 +58,35 @@ _state = {
 
 
 def _emit():
-    _state["gate"]["correctness_passed"] = bool(_state["build_ok"] and _state["safety"]["clean"])
-    _state["gate"]["hidden_passed"] = bool(_state["conformance"]["all_pass"])
-    passed = _state["gate"]["correctness_passed"] and _state["gate"]["hidden_passed"]
-    _state["reward"] = 1.0 if passed else 0.0
+    build_ok = bool(_state["build_ok"])
+    safety_clean = bool(_state["safety"]["clean"])
+    conf = _state["conformance"]
+    hidden_passed = bool(conf["all_pass"])
+    # The single gate: the build succeeds AND every hidden case matches
+    # byte-for-byte AND the sanitizer/fuzz safety corpus is clean.
+    correctness = bool(build_ok and hidden_passed and safety_clean)
+    _state["gate"]["correctness_passed"] = correctness
+    _state["gate"]["hidden_passed"] = hidden_passed
+    _state["reward"] = 1.0 if correctness else 0.0
+    # Flat reward.json: every contract key on every code path (build failure,
+    # crash, gate red, success). reward.txt is the same predicate as 0/1.
+    reward = {
+        "correctness_passed": correctness,
+        "conformance_fraction": conf.get("fraction", 0.0),
+        "conformance_passed": conf.get("passed", 0),
+        "conformance_total": conf.get("total", 0),
+        "hidden_passed": hidden_passed,
+        "safety_clean": safety_clean,
+        "build_ok": build_ok,
+        "error": _state.get("error") or "",
+    }
     try:
         with open(REPORT, "w") as f:
             json.dump(_state, f, indent=2, sort_keys=True)
         with open(REWARD_JSON, "w") as f:
-            json.dump({"reward": _state["reward"]}, f)
+            json.dump(reward, f, sort_keys=True)
         with open(REWARD_TXT, "w") as f:
-            f.write(str(_state["reward"]))
+            f.write("1" if correctness else "0")
     except Exception as e:  # pragma: no cover
         sys.stderr.write(f"grader: failed to emit report: {e}\n")
 

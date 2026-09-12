@@ -17,8 +17,11 @@ job is to make the toolkit conform to `SPEC.md` exactly.
 
 ## What "done" means
 
-Your build is graded on a large **sealed** hidden corpus by two objective gates,
-both of which must pass:
+The verifier rebuilds your tree from source (`cmake -G Ninja` with
+`-DCMAKE_C_COMPILER=clang`, targets `dtl` and `dtl_asan`) and runs the resulting
+binaries; edit the C sources under `/app/src` -- that tree is your deliverable.
+It is graded on a large **sealed** hidden corpus by two objective gates, both of
+which must pass:
 
 1. **Conformance (byte-exact).** For every hidden input and every command
    (`decode`, `dump`, `stats`, `index`, `export csv|json`, `query`, `select`,
@@ -45,11 +48,19 @@ newlines. Where you must choose a behaviour, `SPEC.md` decides it.
 
 ## Local feedback is coarse
 
-`./check.sh` builds the toolkit and runs a handful of trivial happy-path
-examples plus the in-tree smoke tests. **Passing `check.sh` does not imply
-passing the hidden suite** -- the graded difficulty is in edge cases and
-cross-command interactions that are not represented locally. Reason from
-`SPEC.md`; you cannot observe the hidden corpus.
+`/app/check.sh` (also runnable as `./check.sh`) builds the toolkit and runs a
+handful of trivial happy-path examples plus the in-tree smoke tests. It needs no
+network and moves in the same direction as the real grade (a subset of the
+conformance surface), but **passing `check.sh` does not imply passing the hidden
+suite** -- the graded difficulty is in edge cases and cross-command interactions
+that are not represented locally. Reason from `SPEC.md`; you cannot observe the
+hidden corpus.
+
+Grading is byte-exact with **no tolerance**: every command's stdout, first
+diagnostic line of stderr, exit code, and any bytes it writes must match the
+reference exactly. Each command invocation is run under a fixed per-call time
+limit (any single call that runs longer than a minute is treated as a failure),
+which no correct implementation approaches.
 
 ## Build
 
