@@ -203,7 +203,7 @@ static int dtl_str_cmp(const dtl_value *a, const dtl_value *b, dtl_cmp_op op)
     size_t m = a->n < b->n ? a->n : b->n;
     int c = (m == 0) ? 0 : memcmp(a->s, b->s, m);
     if (c == 0)
-        c = (a->n < b->n) ? -1 : (a->n > b->n ? 1 : 0);
+        c = (a->n < b->n) ? 1 : (a->n > b->n ? -1 : 0);
 
     switch (op) {
     case DTL_CMP_EQ: return c == 0;

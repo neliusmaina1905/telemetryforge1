@@ -62,9 +62,14 @@ class Runner:
                 return line
         return err[:160]
 
+    def fp_read(self, rc, out, err):
+        """Canonical read-case fingerprint from (rc, stdout, stderr) -- the same
+        for a binary backend or the independent dtl_ref backend."""
+        return _sha(b"RC=%d\n" % rc + self._norm(out) + b"\0E\0" + self._norm(self._errline(err)))
+
     def read(self, cases, key, args):
         rc, out, err = self._run(args)
-        cases[key] = _sha(b"RC=%d\n" % rc + self._norm(out) + b"\0E\0" + self._norm(self._errline(err)))
+        cases[key] = self.fp_read(rc, out, err)
 
     def write(self, cases, key, args, outfile):
         rc, out, err = self._run(args)
@@ -148,17 +153,30 @@ def run_matrix(dtl, corpus_root, work):
             of = os.path.join(r.work, jf + ".dtl")
             r.write(cases, f"json:{jf}|import_json", ["import-json", os.path.join(json_dir, jf), of], of)
 
-    # adversarial corpus: each crafted-malformed input must produce its exact
-    # defined error (this is the conformance half; the safety half -- no
-    # sanitizer error -- is enforced separately by the grader).
+    # Adversarial corpus. STRUCTURED malformed inputs (a specific spec-classified
+    # defect) must produce their exact defined error -- byte-exact, and this is
+    # independently validated by dtl_ref (see tests/verify_independent.py). The
+    # RANDOM-mutation / garbage inputs are held only to the reject-contract (no
+    # crash, no wrong-accept) enforced by the grader's safety pass, since the
+    # exact error bytes on arbitrary garbage are not spec-pinned. So only the
+    # structured inputs enter the conformance matrix here.
     adv_dir = os.path.join(corpus_root, "adv", "dtl")
+    manifest = {}
+    man_path = os.path.join(corpus_root, "adv", "adv_manifest.json")
+    if os.path.exists(man_path):
+        import json
+        manifest = json.load(open(man_path))
+    UNPINNED = ("random mutation", "garbage")
     if os.path.isdir(adv_dir):
         for fn in sorted(f for f in os.listdir(adv_dir) if f.endswith(".dtl")):
+            if manifest.get(fn) in UNPINNED:
+                continue
             p = os.path.join(adv_dir, fn)
             for cmd in ("decode", "dump", "stats", "index", "validate",
                         "timeline", "verify"):
                 r.read(cases, f"adv:{fn}|{cmd}", [cmd, p])
             r.read(cases, f"adv:{fn}|export_csv", ["export", p, "csv"])
+            r.read(cases, f"adv:{fn}|export_json", ["export", p, "json"])
             r.read(cases, f"adv:{fn}|query", ["query", "seq > 0", p])
             of = os.path.join(r.work, "adv.rp")
             r.write(cases, f"adv:{fn}|repack4", ["repack", p, of, "4"], of)

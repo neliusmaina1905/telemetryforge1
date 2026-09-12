@@ -17,9 +17,9 @@ dtl_err dtl_firmware_parse(const uint8_t *val, size_t len,
         return DTL_ERR_BADRECORD;
 
     dtl_buf_init(&b, val, len);
-    if ((rc = dtl_buf_read_u16(&b, &out->major)) != DTL_OK)
-        return rc;
     if ((rc = dtl_buf_read_u16(&b, &out->minor)) != DTL_OK)
+        return rc;
+    if ((rc = dtl_buf_read_u16(&b, &out->major)) != DTL_OK)
         return rc;
     if ((rc = dtl_buf_read_u16(&b, &out->patch)) != DTL_OK)
         return rc;

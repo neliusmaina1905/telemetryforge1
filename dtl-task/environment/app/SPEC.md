@@ -496,6 +496,24 @@ JSON or schema violation -> `malformed record`, no output. Stdout
 
 ---
 
+## 6.22 Malformed input (defined errors)
+
+Every malformed container has a **defined** outcome: it is rejected with the
+specific error produced by applying the validation order of section 1.1 (then,
+inside a section, section 3's codec rules, section 2's TLV framing, and section
+4's record rules), printed as `error: <message>` on stderr with exit code 1 --
+never a crash, undefined behaviour, out-of-bounds access, or a wrong-accept.
+Read commands that stream records (`decode`, `query`) emit the records produced
+before the offending one, then the error. The report/walk commands
+(`stats`, `index`, `validate`, `timeline`, `export`, ...) instead recover from a
+section-level decode/parse failure: they skip the rest of that section and
+continue, so `stats` reports `parse-errors`, `validate` emits a
+`decode/parse failure: <message>` issue, and the others simply see fewer
+records; a container-level parse failure still aborts them with the error. The
+CSV exporter emits its header before walking (so a container error yields the
+header then the error); the JSON exporter always emits its `[` ... `\n]\n`
+frame. This behaviour is memory-safe under the sanitizers for every input.
+
 ## 7. Determinism
 
 All graded output is a pure function of the input bytes and CLI arguments. No

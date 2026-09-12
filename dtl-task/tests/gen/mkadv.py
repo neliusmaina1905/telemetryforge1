@@ -114,16 +114,38 @@ for delta in (1, 2, 3):
 # varint stream that decodes to more bytes than raw_len (raw_len not a multiple of 4)
 emit("adv_varint_expand.dtl", sec_raw(2, b"\x01\x01", 6), "varint range")
 
-# fuzz-style mutations of the valid container
-for i in range(120):
-    b = bytearray(valid)
-    for _ in range(random.randint(1, 4)):
-        b[random.randrange(len(b))] = random.randrange(256)
-    emit(f"adv_rand_{i:03d}.dtl", bytes(b), "random mutation")
-# random small garbage
-for i in range(40):
+# more record-length lies, one per variable-length record type
+emit("adv_keyref_lenlie.dtl", container([store(tlv(0x19, bytes([1, 40]) + b"x"))]), "record len mismatch")
+emit("adv_config_klenoob.dtl", container([store(tlv(0x18, bytes([1, 40]) + b"key"))]), "record len mismatch")
+emit("adv_sensor_countoob.dtl", container([store(tlv(0x11, struct.pack("<HB", 1, 255) + b"\x00" * 4))]), "record len mismatch")
+emit("adv_fw_short.dtl", container([store(tlv(0x1A, b"\x00" * 10))]), "record len mismatch")
+emit("adv_geo_short.dtl", container([store(tlv(0x14, b"\x00" * 8))]), "record len mismatch")
+# multi-section adversarial: a good section then a malformed one
+good = store(hb(1, 2))
+badcodec = (2, 3, 8, b"\x01\x00")   # lz77 blob that under-produces
+emit("adv_multi_secondbad.dtl", container([good, badcodec]), "codec bad")
+# a section whose declared raw_len disagrees with what the codec produces
+emit("adv_store_rawmismatch.dtl", hdr1() + struct.pack("<HBBIII", 1, 0, 0, 16, 4, 0) + b"ABCD", "range raw_len")
+# reserved flag on a container that is otherwise fine, valid CRC
+b = bytearray(valid); b[5] = 0x03; b[8:12] = struct.pack("<I", crc8(bytes(b[0:8])))
+emit("adv_flag_lowbit_plus.dtl", bytes(b), "reserved flag")
+
+# fuzz-style mutations of the valid container (broad, deterministic)
+base_variants = [valid,
+                 container([store(hb(1, 2)), (2, 3, 8, b"\x00" * 8)]),
+                 container([store(tlv(0x14, b"\x00" * 12) + tlv(0x15, b"\x00" * 7))])]
+for i in range(220):
+    src = bytearray(base_variants[i % len(base_variants)])
+    for _ in range(random.randint(1, 6)):
+        src[random.randrange(len(src))] = random.randrange(256)
+    emit(f"adv_rand_{i:03d}.dtl", bytes(src), "random mutation")
+# truncations at every prefix length of the valid container
+for i, n in enumerate(range(0, len(valid), max(1, len(valid) // 40))):
+    emit(f"adv_prefix_{i:03d}.dtl", valid[:n], "truncated")
+# random small garbage buffers
+for i in range(60):
     emit(f"adv_garbage_{i:03d}.dtl",
-         bytes(random.randrange(256) for _ in range(random.randint(0, 40))), "garbage")
+         bytes(random.randrange(256) for _ in range(random.randint(0, 48))), "garbage")
 
 json.dump(manifest, open(os.path.join(os.path.dirname(OUT), "adv_manifest.json"), "w"),
           indent=0, sort_keys=True)

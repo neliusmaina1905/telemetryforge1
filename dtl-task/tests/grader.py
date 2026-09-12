@@ -279,6 +279,18 @@ def main():
     _state["notes"].append(f"grading tree: {app}")
     try:
         verify_integrity()
+        # Bundle self-check: prove the golden read/prediction surface equals the
+        # independent from-SPEC implementation (not just "whatever the oracle
+        # does"). Non-gating for the candidate, but a bundle-integrity assertion.
+        try:
+            ir = run(["python3", os.path.join(HERE, "verify_independent.py")], timeout=300)
+            _state["independent_check"] = {
+                "passed": ir.returncode == 0,
+                "summary": ir.stdout.decode(errors="replace").strip()[-300:]}
+            if ir.returncode != 0:
+                _state["notes"].append("WARNING: independent read-surface check failed")
+        except Exception as e:
+            _state["independent_check"] = {"passed": None, "summary": str(e)}
         bin_dir = build_tree(app, os.path.join(work, "build"), seed, jobs, asan_too=True)
         _state["build_ok"] = True
         # Gate A: conformance

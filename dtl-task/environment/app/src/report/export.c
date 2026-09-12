@@ -70,7 +70,7 @@ static void dtl_export_csv_record(FILE *out, const dtl_record *rec,
         uint8_t i;
         fprintf(out, ",%u,%u", rec->u.sensor.sensor_id, rec->u.sensor.count);
         for (i = 0; i < rec->u.sensor.count && i < 4; i++)
-            fprintf(out, ",%.6g", (double)rec->u.sensor.samples[i]);
+            fprintf(out, ",%.7g", (double)rec->u.sensor.samples[i]);
         break;
     }
     case DTL_REC_EVENT:

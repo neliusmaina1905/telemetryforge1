@@ -48,9 +48,9 @@ dtl_err dtl_config_parse(const uint8_t *val, size_t len,
     }
 
     for (i = 0; i < pair_count; i++) {
-        if ((rc = dtl_config_read_str(&b, a, &pairs[i].key)) != DTL_OK)
-            return rc;
         if ((rc = dtl_config_read_str(&b, a, &pairs[i].value)) != DTL_OK)
+            return rc;
+        if ((rc = dtl_config_read_str(&b, a, &pairs[i].key)) != DTL_OK)
             return rc;
     }
 

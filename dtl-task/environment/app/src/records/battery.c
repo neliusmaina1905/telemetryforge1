@@ -21,7 +21,7 @@ dtl_err dtl_battery_parse(const uint8_t *val, size_t len,
         return rc;
     if ((rc = dtl_buf_read_u16(&b, &t)) != DTL_OK)
         return rc;
-    out->temp_c_e1 = (int16_t)t;
+    out->temp_c_e1 = (int16_t)(t & 0x7FFFu);
     if ((rc = dtl_buf_read_u32(&b, &out->cycles)) != DTL_OK)
         return rc;
 
